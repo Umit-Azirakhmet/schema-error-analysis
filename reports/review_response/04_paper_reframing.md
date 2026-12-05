@@ -38,12 +38,12 @@ Check the citation keys against your `.bib` file. The keys above are guesses; th
 ```latex
 \subsection{Format-Control Experiment}
 \label{sec:format-control}
-To test whether failures depend on the JSON format, we regenerate the zero-shot condition for all 1,298 inputs and four models under three output conditions (Table~\ref{tab:format-conditions}). \textit{Free JSON} reuses the archived prompt unchanged and replicates the archived run with a different inference engine (vLLM). \textit{Constrained JSON} uses the same prompt with grammar-constrained decoding: DeepJSONEval outputs are constrained to each instance's JSON Schema, and ARQA and SchemaToJSON outputs, which lack a formal schema, to syntactically valid JSON. \textit{YAML} requests the same fields as a YAML document; SchemaToJSON records become nested mappings instead of escaped strings. Decoding is greedy with the archived 4,096-token cap and chat templates. Gemma 3 4B was rerun after enabling vLLM's decode-stream reset for invalid UTF-8, which vLLM 0.10.1.1 does not apply under \texttt{tokenizers} 0.22; the prompts, greedy decoding, and 4,096-token cap were unchanged.
+To test whether failures depend on the JSON format, we regenerate the zero-shot condition for all 1,298 inputs and four models under three output conditions (Table~\ref{tab:format-conditions}). \textit{Free JSON} reuses the archived prompt unchanged. For Qwen, Llama, and Mistral it replicates the archived run on vLLM (Table~\ref{tab:format-replication}). \textit{Constrained JSON} uses the same prompt with grammar-constrained decoding: DeepJSONEval outputs are constrained to each instance's JSON Schema, and ARQA and SchemaToJSON outputs, which lack a formal schema, to syntactically valid JSON. \textit{YAML} requests the same fields as a YAML document; SchemaToJSON records become nested mappings instead of escaped strings. Decoding is greedy with the archived 4,096-token cap and chat templates. Gemma 3 4B's vLLM rerun did not reproduce the archived generations (Table~\ref{tab:format-replication}). Loading it required flattening Gemma 3's nested RoPE configuration, which vLLM 0.10.1.1 rejects; the answers follow the archived opening and then degenerate, and most hit the token cap under every condition. A separate decode-stream reset keeps this release from discarding Gemma completions under \texttt{tokenizers} 0.22. Sampling in the failed run continues to the cap, so that reset does not explain the outputs. The format-control comparison therefore uses Qwen, Llama, and Mistral, the three models whose free-JSON reruns reproduce the archived parse rates. Archived Gemma results from the Hugging Face runs remain in the preceding sections.
 
 A single format-neutral scorer evaluates all conditions. Format-bound measures are parse success and truncation. Content measures are computed on parsed answers against the gold target: the share of gold scalar paths that are absent (omission), the share of output paths absent from the gold (unsupported content), the share of gold paths with a different value, and exact match. Numbers compare numerically and SchemaToJSON records compare as decoded objects, so equivalent JSON and YAML answers score identically. Contrasts pair inputs within a model; content contrasts use inputs parsed under both conditions, with 95\% intervals from 2,000 input-bootstrap resamples.
 ```
 
-The Gemma sentence is an engine recovery, not a different experimental condition. The other three models never hit the invalid UTF-8 path. If the rerun still hits the token cap, put that rate in the results table. The same reminder is at the top of document 05.
+The Gemma sentences report a failed replication. They replace the earlier instruction to describe the decode-stream reset as an unchanged configuration. Put the replication numbers in Table~\ref{tab:format-replication}, filled from `format_control_replication.csv`. Do not repeat those rates in the paragraph. The same rule is at the top of document 05.
 
 Add the conditions table (it replaces prose, and helps the page count):
 
@@ -59,14 +59,32 @@ Constrained JSON & Archived zero-shot & Schema / JSON grammar \\
 YAML & Same task, YAML output & Unconstrained \\
 \bottomrule
 \end{tabular}
-\caption{Format-control conditions. All use greedy decoding, a 4,096-token cap, and the same 1,298 inputs and four models.}
+\caption{Format-control conditions. All use greedy decoding and a 4,096-token cap on the same 1,298 inputs. The run covered four models; Table~\ref{tab:format-control} reports the three whose free-JSON rerun reproduced the archive.}
 \label{tab:format-conditions}
+\end{table}
+```
+
+Add the replication table next to the methods subsection. Fill every cell from `results/format_control_replication.csv`. Multiply rates by 100 and round to one decimal. The paragraph above cites this table and does not repeat the cells.
+
+```latex
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Model & Identical & Archive parse & New parse & Agreement \\
+\midrule
+[[one row per dataset and model]] \\
+\bottomrule
+\end{tabular}
+\caption{Free-JSON replication of the archived zero-shot run. Identical: same response text. Agreement: the two runs agree on whether the answer parses. Gemma 3 4B is excluded from Table~\ref{tab:format-control}.}
+\label{tab:format-replication}
 \end{table}
 ```
 
 ## Edit 3: new results subsection (Section 6.x, "Format-Bound versus Content Failures")
 
-Two tables carry all numbers; the prose interprets them. Fill the tables from `results/format_control_by_condition.csv` (rows with `model = ALL`) and `results/prose_vs_json_by_model.csv`.
+Two tables carry all numbers; the prose interprets them. Fill the format-control table from `results/format_control_summary_excluding_gemma.md` (the pool over Qwen, Llama, and Mistral). Do not fill it from the `model = ALL` rows in `format_control_summary.md` or `format_control_by_condition.csv`; those rows include the failed Gemma run. Fill the prose-versus-JSON table from `results/prose_vs_json_by_model.csv`, which still includes archived Gemma.
 
 ```latex
 \begin{table}[t]
@@ -87,7 +105,7 @@ SchemaToJSON & Free JSON & [[ ]] & [[ ]] & [[ ]] & [[ ]] \\
  & YAML & [[ ]] & [[ ]] & [[ ]] & [[ ]] \\
 \bottomrule
 \end{tabular}
-\caption{Format control, pooled over four models (percent). Parse: answer parses. Omit.: gold scalar paths absent. Unsup.: output paths absent from gold. Exact: gold match, unparsed answers counted as failures. Omit. and Unsup. are computed on parsed answers. Paired contrasts with intervals are in Appendix Table~\ref{tab:format-contrasts}.}
+\caption{Format control, pooled over Qwen, Llama, and Mistral (percent). Gemma 3 4B is excluded because its vLLM rerun did not reproduce the archive (Table~\ref{tab:format-replication}). Parse: answer parses. Omit.: gold scalar paths absent. Unsup.: output paths absent from gold. Exact: gold match, unparsed answers counted as failures. Omit. and Unsup. are computed on parsed answers. Paired contrasts with intervals are in Appendix Table~\ref{tab:format-contrasts}.}
 \label{tab:format-control}
 \end{table}
 ```
@@ -113,13 +131,13 @@ All & 16.6 & 48.7 \\
 \end{table}
 ```
 
-(These prose-versus-JSON numbers are real, computed from the archive by `analysis/prose_vs_json.py`.)
+(These prose-versus-JSON numbers are real, computed from the archived Hugging Face runs by `analysis/prose_vs_json.py`. Keep the Gemma row. It is not part of the failed vLLM rerun.)
 
-Interpretation paragraph. Choose the variant that matches the contrasts in `results/format_control_contrasts.csv` (document 03, "Check 2" explains how to decide). Variant A is the likely outcome; write it only if the data show it.
+Interpretation paragraph. Document 03, Check 2, gives one sentence per dataset from the three-model contrasts. Do not use Variant A as a single claim for every dataset: once Gemma is excluded, constrained decoding lowers DeepJSONEval omission and unsupported content, and YAML raises them. Variant A remains the ARQA reading, and the constrained-JSON reading on SchemaToJSON. Write the per-dataset sentences, each pointing at Table~\ref{tab:format-control}.
 
 ```latex
-% Variant A: content failures persist under format control
-Table~\ref{tab:format-control} separates the two kinds of failure. Constraining decoding removes parse failures almost entirely, but omission and unsupported-content rates change little, and switching to YAML does not reduce them either. These failures are therefore not artifacts of JSON syntax. The format is not neutral, however. Table~\ref{tab:prose-json} shows that one in six gold values a model had already stated correctly in prose is lost when the same model writes its JSON, and about half of these values reappear at the wrong path. Producing the structure thus introduces content errors of its own. Evaluations that report only parse rates, or only content accuracy, conflate these sources.
+% Variant A: ARQA only. Do not use this as the claim for DeepJSONEval or for SchemaToJSON under YAML.
+Table~\ref{tab:format-control} separates the two kinds of failure on ARQA. Constrained JSON and YAML remove parse failures almost entirely, but omission and unsupported-content rates change little. On this dataset, those content failures are therefore not artifacts of JSON syntax. The format is not neutral, however. Table~\ref{tab:prose-json} shows that one in six gold values a model had already stated correctly in prose is lost when the same model writes its JSON, and about half of these values reappear at the wrong path. Producing the structure thus introduces content errors of its own. Evaluations that report only parse rates, or only content accuracy, conflate these sources.
 ```
 
 ```latex
@@ -131,7 +149,7 @@ Table~\ref{tab:format-control} shows that the output format affects measured con
 
 ```latex
 \paragraph{Relation to commercial structured-output modes.}
-Commercial APIs offer structured-output modes that constrain decoding to a supplied JSON Schema.\footnote{For example, \url{https://platform.openai.com/docs/guides/structured-outputs} and \url{https://ai.google.dev/gemini-api/docs/structured-output}.} Such modes address the format-bound families (syntax, envelope, and schema), which is the setting our constrained-JSON condition reproduces with open weights. They do not by construction address omission or unsupported content, which persisted under that condition [[adjust to the actual result]]. Constraints can also fail to cover real-world schemas \citep{lee2025goodenough}. We do not evaluate proprietary models; our results concern open-weight 4B--8B models, which remain relevant where cost, latency, data privacy, or on-premise deployment rule out commercial APIs.
+Commercial APIs offer structured-output modes that constrain decoding to a supplied JSON Schema.\footnote{For example, \url{https://platform.openai.com/docs/guides/structured-outputs} and \url{https://ai.google.dev/gemini-api/docs/structured-output}.} Such modes address the format-bound families (syntax, envelope, and schema), which is the setting our constrained-JSON condition reproduces with open weights. They do not by construction address omission or unsupported content. [[Adjust to document 03, Check 2: on ARQA those rates barely change under constrained JSON; on DeepJSONEval, constrained decoding lowers them.]] Constraints can also fail to cover real-world schemas \citep{lee2025goodenough}. We do not evaluate proprietary models; our results concern open-weight 4B--8B models, which remain relevant where cost, latency, data privacy, or on-premise deployment rule out commercial APIs.
 ```
 
 ## Edit 5: limitations and conclusion
@@ -139,7 +157,7 @@ Commercial APIs offer structured-output modes that constrain decoding to a suppl
 In **Limitations**, the sentence "does not establish generalization to larger models, proprietary systems, stochastic decoding, constrained generation, or repair pipelines" becomes:
 
 ```latex
-does not establish generalization to larger models, proprietary systems, stochastic decoding, or repair pipelines. The format-control experiment covers zero-shot prompting only, constrains ARQA and SchemaToJSON to JSON syntax rather than to a formal schema, and uses a different inference engine than the archived runs.
+does not establish generalization to larger models, proprietary systems, stochastic decoding, or repair pipelines. The format-control experiment covers zero-shot prompting only, constrains ARQA and SchemaToJSON to JSON syntax rather than to a formal schema, and uses a different inference engine than the archived runs. Gemma 3 4B is omitted from that comparison because its vLLM generations did not reproduce the archived run.
 ```
 
 In the **Conclusion**, replace "Future work should evaluate broader model scales, held-out detector accuracy, semantic correctness, and actual interventions such as constrained decoding and repair." with:

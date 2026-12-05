@@ -42,15 +42,36 @@ class FakeTokenizer:
         return {'input_ids': list(range(len(text) // 50))}
 
 
+class FakeDetokenizer:
+    def _protected_step(self, next_token_id):
+        return None
+
+
 def fake_modules():
     vllm = types.ModuleType('vllm')
+    vllm.__path__ = []
     vllm.__version__ = 'fake'
     vllm.LLM, vllm.SamplingParams = FakeLLM, Params
     sampling = types.ModuleType('vllm.sampling_params')
     sampling.GuidedDecodingParams = Params
+    # load_engine applies a pod-side detokenizer hotfix and imports this
+    # internal. The test never runs it; the class only has to import.
+    v1 = types.ModuleType('vllm.v1')
+    v1.__path__ = []
+    engine = types.ModuleType('vllm.v1.engine')
+    engine.__path__ = []
+    detokenizer = types.ModuleType('vllm.v1.engine.detokenizer')
+    detokenizer.FastIncrementalDetokenizer = FakeDetokenizer
     transformers = types.ModuleType('transformers')
     transformers.AutoTokenizer = types.SimpleNamespace(from_pretrained=lambda name: FakeTokenizer())
-    return {'vllm': vllm, 'vllm.sampling_params': sampling, 'transformers': transformers}
+    return {
+        'vllm': vllm,
+        'vllm.sampling_params': sampling,
+        'vllm.v1': v1,
+        'vllm.v1.engine': engine,
+        'vllm.v1.engine.detokenizer': detokenizer,
+        'transformers': transformers,
+    }
 
 
 def load_runner():

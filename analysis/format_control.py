@@ -93,8 +93,15 @@ def canonical(value):
         return [canonical(v) for v in value]
     if isinstance(value, bool) or value is None:
         return value
-    if isinstance(value, (int, float)):
-        return float(value)
+    if isinstance(value, int):
+        # 20 and 20.0 compare equal. Integers past the float range stay integers:
+        # float() raises, and mapping them to infinity would equate distinct values.
+        try:
+            return float(value)
+        except OverflowError:
+            return value
+    if isinstance(value, float):
+        return value
     if isinstance(value, str):
         return value.strip()
     return str(value)

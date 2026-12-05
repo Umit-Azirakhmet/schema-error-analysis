@@ -8,17 +8,20 @@ How to use this document:
 - `[[...]]` marks a number that comes from `reports/review_response/results/` after document 03. Fill it from those files only.
 - Before you start, do document 06 so the writing rules are active if an LLM helps you edit.
 - Keep the edits to document 04 (framing, new experiment, commercial discussion) in mind. This document refers to them by name.
-- When editing Section 5.4, include the Gemma note below. Do not describe it as a different experimental configuration.
+- When editing Section 5.4, use the Gemma wording in document 04, Edit 2. Report the vLLM rerun as a failed replication and keep Gemma out of the format-control claims.
 
-## Note: Gemma decode-stream reset (include in the methods wording)
+## Note: Gemma vLLM rerun (exclude it from format-control claims)
 
-On the format-control run, Gemma 3 4B requests were aborted by vLLM 0.10.1.1 while turning tokens into text. The streaming decoder had already committed to a prefix, then a later token re-decoded as invalid UTF-8 (`Invalid prefix encountered while decoding stream`). This vLLM release only resets the stream when the error string is exactly `Invalid prefix encountered`. The installed `tokenizers` 0.22 lengthens that message, so the reset does not fire and the completion is discarded. Llama, Qwen, and Mistral never emitted that byte sequence, so they finished on the unpatched handler.
+Gemma 3 4B's format-control run did not reproduce the archived Hugging Face generations. Free-JSON prompts match on every input, the new answers follow the archived opening, and then the text degenerates. Most answers hit the 4,096-token cap under free JSON, constrained JSON, and YAML, so the low parse agreement is a failed generation. Qwen, Llama, and Mistral, on the same engine, reproduce the archived parse rates.
 
-Gemma is rerun with that reset enabled. Prompts, greedy decoding, the 4,096-token cap, dtype, and the three output conditions stay the same as the other models. In Section 5.4 (document 04, Edit 2), add one sentence after the decoding sentence. Do not call this a different configuration. If the rerun still hits the token cap, that rate belongs in the format-control results table, not in this sentence.
+The run needed two Gemma-specific engine edits. vLLM 0.10.1.1 rejects Gemma 3's nested RoPE configuration, and the script flattens it to one global scaling factor. A decode-stream reset stops that release from discarding a completion when `tokenizers` 0.22 lengthens an invalid-UTF-8 error. The failed answers are long token sequences, so the reset does not explain them. Do not write that the reset left the rerun comparable to the archive.
 
-```latex
-Gemma 3 4B was rerun after enabling vLLM's decode-stream reset for invalid UTF-8, which vLLM 0.10.1.1 does not apply under \texttt{tokenizers} 0.22; the prompts, greedy decoding, and 4,096-token cap were unchanged.
-```
+Claims:
+
+- Methods: the paragraph in document 04, Edit 2. Rates go in Table~\ref{tab:format-replication}, filled from `results/format_control_replication.csv`.
+- Format-control tables and contrasts: `results/format_control_summary_excluding_gemma.md`. The `model = ALL` rows in `format_control_summary.md` include Gemma and make free JSON look worse than the three replicating models.
+- Sentences: document 03, Check 2, one sentence per dataset. Constrained decoding lowers DeepJSONEval omission and unsupported content; YAML raises them. Do not say content failures are unchanged on every dataset.
+- Archived Gemma stays. The prose-versus-JSON table and the prompting contrasts use the Hugging Face runs. Do not delete Gemma from those tables.
 
 ## The two rules behind every edit
 
@@ -34,10 +37,10 @@ Gemma 3 4B was rerun after enabling vLLM's decode-stream reset for invalid UTF-8
 **Replace with:**
 
 ```latex
-Language models increasingly produce JSON for downstream software, yet a parseable object can still omit required fields, violate its schema, or contain unsupported values. A single validity or accuracy score cannot separate these failures, nor show whether they arise from the JSON format or from content generation. We therefore propose a diagnostic protocol that measures five failure families separately---completion, syntax, output envelope, schema non-conformance, and content fidelity---each with an explicit eligible set and per-opportunity rates. Applying it to 15,576 archived generations from four open-weight 4B--8B models, three benchmarks, and three prompting strategies, we find that prompting effects depend on both model and family: few-shot examples sharply increase syntax errors for two models but schema errors for a third. To test whether failures are specific to JSON, we regenerate all inputs with free JSON, schema-constrained JSON, and YAML output. Constrained decoding [[removes nearly all parse failures]], while omissions and unsupported content [[persist across formats]]; moreover, values a model states correctly in prose are often lost or misplaced when the same model writes them as JSON. Structured-output evaluations should therefore report format-bound and content failures separately.
+Language models increasingly produce JSON for downstream software, yet a parseable object can still omit required fields, violate its schema, or contain unsupported values. A single validity or accuracy score cannot separate these failures, nor show whether they arise from the JSON format or from content generation. We therefore propose a diagnostic protocol that measures five failure families separately---completion, syntax, output envelope, schema non-conformance, and content fidelity---each with an explicit eligible set and per-opportunity rates. Applying it to 15,576 archived generations from four open-weight 4B--8B models, three benchmarks, and three prompting strategies, we find that prompting effects depend on both model and family: few-shot examples sharply increase syntax errors for two models but schema errors for a third. To test whether failures are specific to JSON, we regenerate the inputs under free JSON, schema-constrained JSON, and YAML for the three models whose vLLM runs reproduce the archive. [[Per-dataset format-control clause from document 03, Check 2. Do not say that omissions persist unchanged on every dataset.]] Values a model states correctly in prose are often lost or misplaced when the same model writes them as JSON. Structured-output evaluations should therefore report format-bound and content failures separately.
 ```
 
-Check the transitions: problem, then why existing scores fail ("cannot separate"), then "We therefore propose", then "Applying it ... we find", then "To test whether", then "Structured-output evaluations should therefore". If the format-control results differ from the bracketed text, rewrite only the bracketed clauses (document 03, Check 2, gives the sentence for each outcome).
+Check the transitions: problem, then why existing scores fail ("cannot separate"), then "We therefore propose", then "Applying it ... we find", then "To test whether", then "Structured-output evaluations should therefore". Replace the bracketed format-control clause with the per-dataset reading in document 03, Check 2. The "four open-weight models" earlier in the abstract refers to the archived protocol and still includes Gemma.
 
 ## Edit 2: introduction paragraphs 1 and 2 (merge)
 
@@ -67,7 +70,7 @@ We study three benchmarks with different output specifications: an explicit JSON
 \begin{itemize}
 \item \textbf{A diagnostic protocol} that scores each response on five concurrent failure families with explicit eligibility, so that unassessable outcomes are never counted as successes (Section~\ref{sec:framework}).
 \item \textbf{Family-specific prompting effects}: across 36 conditions, few-shot prompting raises syntax failures for some models and schema failures for others, effects that a single error score would hide (Section~\ref{sec:results-prompting}, Table~\ref{tab:contrasts}).
-\item \textbf{A format-control decomposition}: regenerating every input with free JSON, constrained JSON, and YAML, together with a within-response comparison of prose and JSON answers, separates failures bound to the format from content failures that persist across formats (Sections~\ref{sec:format-control} and~\ref{sec:results-format}, Tables~\ref{tab:format-control} and~\ref{tab:prose-json}).
+\item \textbf{A format-control decomposition}: regenerating every input with free JSON, constrained JSON, and YAML for the three models whose reruns reproduce the archive, together with a within-response comparison of prose and JSON answers, separates format-bound failures from content failures that change with the format on some datasets and persist on others (Sections~\ref{sec:format-control} and~\ref{sec:results-format}, Tables~\ref{tab:format-control} and~\ref{tab:prose-json}).
 \end{itemize}
 ```
 
@@ -234,7 +237,7 @@ Search the `.tex` file for each item and fix it:
 - [ ] Every table has a `\label` and is referenced in the text, and every number in results prose also appears in a table.
 - [ ] Section 1 contributions point to sections and tables that exist.
 - [ ] Limitations mention the format-control caveats (document 04, Edit 5).
-- [ ] Section 5.4 includes the Gemma decode-stream sentence from the note at the top of this document. It does not say Gemma used a different prompt, decoder, or token cap.
+- [ ] Section 5.4 uses the Gemma wording in document 04, Edit 2, and Table~\ref{tab:format-replication}. It does not say the decode-stream reset left the rerun comparable to the archive.
 - [ ] Appendix A: add the YAML template (copy from `pipeline/prompts/prompting_review.md`, DeepJSONEval section) and one sentence: "Free and constrained JSON reuse the zero-shot template verbatim."
-- [ ] Appendix: add the paired format-control contrast table (`\label{tab:format-contrasts}`) from `results/format_control_contrasts.csv`, rows with `model = ALL`.
-- [ ] Appendix or main text: add one sentence on replication from `results/format_control_replication.csv`.
+- [ ] Appendix: add the paired format-control contrast table (`\label{tab:format-contrasts}`) from `results/format_control_summary_excluding_gemma.md`, the three-model contrast section. Do not copy `model = ALL` from `format_control_contrasts.csv`.
+- [ ] The replication table includes Gemma and states that Gemma is excluded from the format-control results. Archived Gemma rows stay in the prose-versus-JSON table and the prompting contrasts.

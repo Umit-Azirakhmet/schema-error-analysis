@@ -10,7 +10,7 @@ The skill file is `.cursor/skills/paper-writing-rules/SKILL.md` in this reposito
 2. Every paragraph connects an idea to a method or a result.
 3. Sentences connect, with explicit transitions.
 4. No duplication (merged paragraphs; contributions add information).
-5. Honest scope (gold-match proxies, exploratory associations, schema availability, format-control caveats, no unsupported claims about commercial models).
+5. Honest scope (gold-match proxies, exploratory associations, schema availability, format-control caveats, the failed Gemma vLLM replication, no unsupported claims about commercial models).
 6. Plain, precise wording.
 
 ## Step 1: make sure Cursor sees it (Cursor users)

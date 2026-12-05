@@ -38,6 +38,7 @@ Apply every rule to any text written for the paper. After drafting, run the chec
 - Associations are exploratory. Never write "causes", "drives", or "leads to" for them.
 - Formal JSON Schema exists only for DeepJSONEval. ARQA uses a fixed template and SchemaToJSON an implicit record grammar; their checks are retrospective.
 - The format-control experiment is zero-shot only and uses vLLM; the archive used Hugging Face generation.
+- Format-control claims use Qwen, Llama, and Mistral. Gemma 3 4B's vLLM rerun did not reproduce the archived generations: answers follow the archived opening and then degenerate, and most hit the token cap under every condition. Fill format-control tables from `reports/review_response/results/format_control_summary_excluding_gemma.md`. Do not cite the `model = ALL` rows in `format_control_summary.md`; those pools include the failed Gemma run. Archived Gemma results from the Hugging Face runs, including the prose-versus-JSON table and the prompting contrasts, stay in the paper. Do not write that the decode-stream reset left the Gemma rerun comparable to the archive.
 - Do not claim anything about proprietary or commercial models beyond what the cited sources and the constrained-JSON condition support.
 
 ## Rule 6: plain, precise wording
@@ -54,4 +55,5 @@ Apply every rule to any text written for the paper. After drafting, run the chec
 - [ ] No two paragraphs in the same section make the same point.
 - [ ] The abstract reads as a chain: each sentence follows from the one before.
 - [ ] No "semantic accuracy", "causes", or claims about commercial models beyond the evidence.
+- [ ] Format-control numbers come from `format_control_summary_excluding_gemma.md`. Gemma's vLLM run is reported as a failed replication and is absent from those claims.
 - [ ] Every `[[placeholder]]` is either filled from a results file or listed for the author.

@@ -56,7 +56,7 @@ You should see a line ending in `codex/eacl-revision -> codex/eacl-revision`. If
 ## What is already done (no action needed)
 
 - The new experiment code is written and tested (41 unit tests pass, including a full simulated GPU run).
-- The `json_free` prompts were checked against all 4,192 archived prompts that were saved with the outputs: they are identical character for character. The new run is therefore a true replication of the archived zero-shot run, apart from the inference engine.
+- The `json_free` prompts were checked against all 4,192 archived prompts that were saved with the outputs: they are identical character for character. Qwen, Llama, and Mistral reproduce the archived free-JSON run. Gemma 3 4B does not; document 03 says to exclude that rerun from the format-control claims.
 - The offline prose-versus-JSON analysis has already been run on the archived data. Results are in `results/prose_vs_json_summary.md`. Document 03 explains how to rerun it.
 
 ## Cost and time summary

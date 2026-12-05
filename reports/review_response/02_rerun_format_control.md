@@ -177,6 +177,6 @@ git commit -m "Record the vLLM fixes used for the format-control runs"
 git push origin codex/eacl-revision
 ```
 
-`run_review_experiments.py` holds both engine fixes: the Gemma RoPE flatten, and the decode-stream reset. `check_review_outputs.py` reads each output line on newline only, so a Unicode line separator inside a response does not break the progress table. `requirements-vllm.txt` pins Transformers 4.57.3. The two writing notes say how to mention the Gemma rerun in the methods section.
+`run_review_experiments.py` holds both engine fixes: the Gemma RoPE flatten, and the decode-stream reset. `check_review_outputs.py` reads each output line on newline only, so a Unicode line separator inside a response does not break the progress table. `requirements-vllm.txt` pins Transformers 4.57.3. Documents 03, 04, and 05 now say how to write this run: Gemma's vLLM outputs did not reproduce the archive, so format-control claims use the other three models. Do not describe the decode-stream reset as leaving the Gemma rerun comparable to the archive.
 
 Next: `03_offline_analyses.md`.

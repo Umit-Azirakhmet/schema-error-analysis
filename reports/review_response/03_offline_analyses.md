@@ -109,16 +109,24 @@ Scalars are compared format-neutrally: numbers numerically (so `20` equals `20.0
 
 ### Check 1: replication (do this first)
 
-Open `format_control_replication.csv`.
+Open `format_control_replication.csv`, and the replication section of `format_control_summary_excluding_gemma.md`.
 
-- `parse_ok_archive` and `parse_ok_new` should be close (within a few points), and `parse_ok_agreement` high.
-- `identical_response` will be below 1.0. Different inference engines (vLLM here, Hugging Face `generate` in the archive) produce slightly different floating-point results, so greedy outputs can diverge after some tokens.
+Qwen, Llama, and Mistral reproduce the archive. Their free-JSON parse rates stay within a few points of the archived rates, parse agreement is high, and most response texts are identical. Small disagreements are expected: vLLM and the archived Hugging Face `generate` path can diverge after some tokens.
 
-Report it in the paper as: "the unconstrained vLLM rerun reproduced the archived parse rate within X points (identical outputs for Y% of inputs)". If parse rates differ by more than about 10 points for a model, say so and compare the new conditions only with `json_free` (never with the archive). The analysis already does this: every contrast is against `json_free` from the same engine.
+Gemma 3 4B does not reproduce the archive. Identical text is zero on every dataset, the new parse rate collapses, and most answers hit the 4,096-token cap under free JSON, constrained JSON, and YAML. The answers follow the archived opening for a short stretch and then degenerate into repetition and characters from other scripts. The prompts match the archive on every paired input. This is a failed generation, so it is not evidence that Gemma cannot write JSON. The archived Hugging Face Gemma run parses.
+
+The likely source is the Gemma-only RoPE flatten in `run_review_experiments.py`. vLLM 0.10.1.1 rejects Gemma 3's nested RoPE config, and the script replaces it with one global scaling factor. The decode-stream reset is a separate patch: it stops this vLLM release from discarding a completion when `tokenizers` 0.22 lengthens an invalid-UTF-8 error. It does not choose the next token. These runs keep sampling until the cap, so that reset does not explain the strings.
+
+What to write:
+
+- Report the failure in a replication table filled from `format_control_replication.csv`, and say in the methods that Gemma is excluded from the format-control comparison. The sentence to retire is the one that says the decode-stream reset left the prompts, greedy decoding, and token cap unchanged and treats the rerun as comparable.
+- Fill every format-control rate and contrast from `format_control_summary_excluding_gemma.md`. The `model = ALL` rows in `format_control_summary.md` include Gemma. Copying them makes free JSON look much less parseable than the three replicating models are, because Gemma's degenerate answers count as parse failures.
+- Do not fall back to "compare Gemma's conditions with its own `json_free`." That baseline is the failed run, and constrained JSON and YAML fail in the same way. On DeepJSONEval, constrained decoding parsed none of Gemma's answers.
+- Keep archived Gemma results. The prose-versus-JSON table and the prompting contrasts come from the Hugging Face runs.
 
 ### Check 2: read the contrasts
 
-Open `format_control_summary.md`, section "Paired contrasts pooled over models". Use this table to decide what the paper says:
+Open `format_control_summary_excluding_gemma.md`, section "Paired contrasts for those three models". The menu below only names a pattern. The resolved reading at the end of this section is what that file supports, and one sentence cannot cover all three datasets.
 
 | What you see | What it means | Sentence for the paper |
 | --- | --- | --- |
@@ -128,7 +136,15 @@ Open `format_control_summary.md`, section "Paired contrasts pooled over models".
 | `json_constrained` content rates clearly higher | Constraint harms content (known for some grammars) | "Forcing the schema increased wrong values, consistent with Lee et al. (2025)." |
 | SchemaToJSON `yaml` has far fewer decode/parse failures than `json_free` | The double serialization (records as escaped JSON strings) is a JSON-specific burden | "Removing the escaped-string requirement removed most SchemaToJSON parse failures." |
 
-Every result is reportable. The paper's claim becomes a measured decomposition into format-bound and format-independent failures rather than an assumption.
+Resolved reading, Gemma excluded:
+
+| Dataset | What the three-model table shows | Sentence for the paper |
+| --- | --- | --- |
+| ARQA | Constrained JSON and YAML both raise parse success to nearly every answer. Omission and unsupported content barely move. Exact match stays at zero. | "On ARQA, constrained JSON and YAML removed nearly all parse failures, while omission and unsupported-content rates barely changed." |
+| DeepJSONEval | Free JSON already parses for nearly every answer and matches the archive. Constrained JSON raises schema validity and exact match and lowers omission and unsupported content. Wrong values rise by a small amount. YAML does the opposite on content: omission and unsupported content rise, and exact match falls. | "On DeepJSONEval, constrained decoding reduced omission and unsupported content, whereas YAML increased both. The format therefore changes the measured content on this dataset." |
+| SchemaToJSON | Constrained JSON raises parse success. Omission, unsupported content, and wrong values barely move, and exact match among parsed answers is unchanged. YAML lowers exact match and raises wrong values. Record-decode failures are lower under YAML. | "On SchemaToJSON, constrained JSON removed parse failures without a clear change in omission or wrong values. YAML lowered exact match and raised wrong values, and it removed most record-decode failures." |
+
+Do not write that content failures are unchanged on every dataset. That sentence fits ARQA, and it fits SchemaToJSON under constrained JSON. It is false for DeepJSONEval, and it is false for SchemaToJSON under YAML. The paper's claim is a measured split between format-bound and format-sensitive failures, stated per dataset.
 
 ### Known quirk to footnote
 
@@ -136,12 +152,12 @@ Every result is reportable. The paper's claim becomes a measured decomposition i
 
 ## Step 3: put the numbers into the paper
 
-Take numbers **only** from the generated files above. Document 05 lists exactly which table each number goes into. Then fill the `[[...]]` placeholders in documents 05 and 07.
+Take format-control numbers from `format_control_summary_excluding_gemma.md`. Take prose-versus-JSON numbers from `prose_vs_json_by_model.csv`, which still includes archived Gemma. Document 05 lists exactly which table each number goes into. Then fill the `[[...]]` placeholders in documents 05 and 07.
 
-Commit the results:
+Commit the results together with the writing instructions and the scorer change that produced them. The instructions are documents 02 through 07, the writing-rules skill, and this file.
 
 ```powershell
-git add reports/review_response/results
-git commit -m "Add reviewer-response analysis results"
+git add reports/review_response analysis/format_control.py tests/test_format_control.py tests/test_review_runner.py .cursor/skills/paper-writing-rules/SKILL.md
+git commit -m "Add format-control results and exclude the failed Gemma rerun"
 git push origin codex/eacl-revision
 ```

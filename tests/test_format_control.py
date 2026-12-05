@@ -43,6 +43,14 @@ class ScoreTests(unittest.TestCase):
         self.assertAlmostEqual(row['unsupported_path_rate'], 1 / 4)
         self.assertEqual(row['schema_valid'], 0.0)
 
+    def test_integer_past_float_range_stays_exact(self):
+        huge = 10 ** 1000
+        gold = json.dumps({'n': huge})
+        self.assertEqual(score('ARQA', 'json_free', gold, gold)['exact_match'], 1.0)
+        changed = score('ARQA', 'json_free', json.dumps({'n': huge + 1}), gold)
+        self.assertEqual((changed['exact_match'], changed['wrong_value_rate']), (0.0, 1.0))
+        self.assertEqual(score('ARQA', 'json_free', json.dumps({'n': 20}), json.dumps({'n': 20.0}))['exact_match'], 1.0)
+
     def test_yaml_date_is_compared_as_its_iso_string(self):
         gold = json.dumps({'d': '2024-01-02'})
         self.assertEqual(score('DeepJSONEval', 'yaml', 'd: 2024-01-02', gold)['exact_match'], 1.0)
