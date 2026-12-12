@@ -177,6 +177,10 @@ def install_detokenizer_prefix_hotfix():
     FastIncrementalDetokenizer._protected_step = _protected_step
 
 
+def use_gemma_rope_hotfix(args):
+    return 'gemma-3' in args.model.lower() and not args.no_gemma_hotfix
+
+
 def load_engine(args):
     from transformers import AutoTokenizer
     from vllm import LLM
@@ -192,6 +196,7 @@ def load_engine(args):
     )
     if 'gemma-3' in args.model.lower():
         engine_kwargs['limit_mm_per_prompt'] = {'image': 0}
+    if use_gemma_rope_hotfix(args):
         install_gemma3_rope_hotfix()
     return tokenizer, LLM(**engine_kwargs)
 
@@ -333,6 +338,7 @@ def write_manifest(path, args, dataset, condition, total):
         'condition': condition,
         'method': 'zero_shot',
         'engine': 'vllm',
+        'gemma_rope_hotfix': use_gemma_rope_hotfix(args),
         'dtype': model_dtype(args.model),
         'max_model_len': args.max_model_len,
         'generation_config': {'temperature': 0, 'max_new_tokens': MAX_NEW_TOKENS},
@@ -357,6 +363,7 @@ def main():
     parser.add_argument('--datasets', nargs='+', default=DATASETS, choices=DATASETS)
     parser.add_argument('--conditions', nargs='+', default=CONDITIONS, choices=CONDITIONS)
     parser.add_argument('--max-rows', type=int, default=None, help='smoke test: first N rows per dataset')
+    parser.add_argument('--no-gemma-hotfix', action='store_true', help='skip the Gemma RoPE compatibility patch')
     parser.add_argument('--chunk-size', type=int, default=64)
     parser.add_argument('--max-model-len', type=int, default=24576)
     parser.add_argument('--gpu-memory-utilization', type=float, default=0.90)

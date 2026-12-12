@@ -131,13 +131,26 @@ def record_pairs(value):
     return [json.dumps([c, r], sort_keys=True) for c, r in zip(coords, records)]
 
 
-def score(dataset, condition, raw, gold_raw, schema=None):
+def score(dataset, condition, raw, gold_raw, schema=None, *, unwrap_root=False):
     raw_ok, ok, value = parse_response(raw, condition)
     gold_ok, gold = strict_parse(gold_raw) if isinstance(gold_raw, str) else (False, None)
     row = dict(raw_parse_ok=raw_ok, parse_ok=ok, gold_ok=gold_ok, schema_valid=np.nan,
                record_decode_failures=np.nan, record_match_rate=np.nan,
                omission_rate=np.nan, unsupported_path_rate=np.nan, wrong_value_rate=np.nan,
                exact_match=np.nan, n_gold_paths=np.nan)
+    row.update(root_wrapped=np.nan, root_wrap_matches_title=np.nan)
+    if ok and gold_ok and isinstance(gold, dict):
+        value = jsonable(value)
+        wrapper = None
+        if len(value) == 1:
+            key, inner = next(iter(value.items()))
+            if key not in gold and isinstance(inner, dict) and inner.keys() & gold.keys():
+                wrapper = key
+        row['root_wrapped'] = float(wrapper is not None)
+        if dataset == 'DeepJSONEval' and isinstance(schema, dict):
+            row['root_wrap_matches_title'] = float(wrapper is not None and wrapper == schema.get('title'))
+        if unwrap_root and wrapper is not None:
+            value = value[wrapper]
     if dataset == 'DeepJSONEval' and ok and schema is not None:
         errors, _ = schema_errors(jsonable(value), schema)
         row['schema_valid'] = float(not errors) if errors is not None else np.nan
@@ -200,7 +213,7 @@ def collect(review_dir, archive_dir):
     return records
 
 
-def score_all(records):
+def score_all(records, *, unwrap_root=False):
     schemas = deepjson_schemas()
     rows = []
     for r in records:
@@ -209,14 +222,17 @@ def score_all(records):
                     truncated=float(r.get('finish_reason') == 'length') if 'finish_reason' in r else np.nan,
                     constraint=r.get('constraint'), raw_response=r.get('raw_response'))
         base.update(score(r['dataset'], r['method'], r.get('raw_response'), r.get('gold_json_raw'),
-                          schemas.get(str(r['row_id'])) if r['dataset'] == 'DeepJSONEval' else None))
+                          schemas.get(str(r['row_id'])) if r['dataset'] == 'DeepJSONEval' else None,
+                          unwrap_root=unwrap_root))
         rows.append(base)
     return pd.DataFrame(rows).drop_duplicates(['dataset', 'model', 'condition', 'row_id'], keep='last')
 
 
 SUMMARY = ['raw_parse_ok', 'parse_ok', 'truncated', 'exact_match_unconditional', 'schema_valid',
            'omission_rate', 'unsupported_path_rate', 'wrong_value_rate', 'exact_match',
-           'record_match_rate', 'record_decode_failures']
+           'record_match_rate', 'record_decode_failures', 'root_wrapped', 'root_wrap_matches_title']
+
+JOINTLY_PARSED = set(CONTENT) | {'schema_valid', 'root_wrapped'}
 
 
 def by_condition(frame):
@@ -233,9 +249,14 @@ def bootstrap(deltas, clusters, n=2000, seed=42):
     frame = pd.DataFrame({'delta': deltas, 'cluster': clusters}).dropna()
     if frame.empty:
         return dict(n_pairs=0, difference=np.nan, ci_low=np.nan, ci_high=np.nan)
-    per_input = frame.groupby('cluster').delta.mean().to_numpy()
+    per_input = frame.groupby('cluster').delta.agg(['sum', 'size'])
+    totals = per_input['sum'].to_numpy()
+    counts = per_input['size'].to_numpy()
     rng = np.random.default_rng(seed)
-    means = np.array([rng.choice(per_input, len(per_input), replace=True).mean() for _ in range(n)])
+    means = np.empty(n)
+    for index in range(n):
+        sampled_inputs = rng.integers(len(per_input), size=len(per_input))
+        means[index] = totals[sampled_inputs].sum() / counts[sampled_inputs].sum()
     low, high = np.quantile(means, [.025, .975])
     return dict(n_pairs=len(frame), difference=frame.delta.mean(), ci_low=low, ci_high=high)
 
@@ -243,7 +264,7 @@ def bootstrap(deltas, clusters, n=2000, seed=42):
 def contrasts(frame, n_boot=2000):
     """Paired by input; content metrics use only inputs parsed in both conditions."""
     out = []
-    metrics = ['parse_ok', 'exact_match_unconditional', 'schema_valid'] + CONTENT[:3] + ['exact_match']
+    metrics = ['parse_ok', 'exact_match_unconditional', 'schema_valid', 'root_wrapped', *CONTENT]
     for dataset in DATASETS:
         sub = frame[frame.dataset == dataset]
         for model in sorted(sub.model.unique()) + ['ALL']:
@@ -258,12 +279,12 @@ def contrasts(frame, n_boot=2000):
                 for metric in metrics:
                     if metric == 'schema_valid' and dataset != 'DeepJSONEval':
                         continue
-                    pairs = joint[both_parsed] if metric in CONTENT + ['schema_valid'] else joint
+                    pairs = joint[both_parsed] if metric in JOINTLY_PARSED else joint
                     delta = (pd.to_numeric(pairs[f'{metric}_b'], errors='coerce').astype(float)
                              - pd.to_numeric(pairs[f'{metric}_a'], errors='coerce').astype(float))
                     clusters = pairs.index.get_level_values('row_id')
                     out.append(dict(dataset=dataset, model=model, baseline=base, condition=other, metric=metric,
-                                    paired_on='both_parsed' if metric in CONTENT + ['schema_valid'] else 'all_inputs',
+                                    paired_on='both_parsed' if metric in JOINTLY_PARSED else 'all_inputs',
                                     **bootstrap(delta.to_numpy(), clusters, n_boot)))
     return pd.DataFrame(out, columns=['dataset', 'model', 'baseline', 'condition', 'metric', 'paired_on',
                                       'n_pairs', 'difference', 'ci_low', 'ci_high'])
@@ -300,24 +321,55 @@ def markdown(frame, digits=3):
     return '\n'.join([header, rule, *body])
 
 
+def analyze(records, excluded=(), *, unwrap_root=False, n_boot=2000):
+    retained = [r for r in records if r['model'] not in excluded]
+    if not retained:
+        raise ValueError('No model remains after exclusions')
+    replication_records = [r for r in records if r['method'] in ('archive_zero_shot', 'json_free')]
+    # Keep replication on the original responses even when testing unwrapping.
+    if unwrap_root or excluded:
+        comparison = replication(score_all(replication_records))
+        frame = score_all(retained, unwrap_root=unwrap_root)
+    else:
+        frame = score_all(retained)
+        comparison = replication(frame)
+    return frame, by_condition(frame), contrasts(frame, n_boot), comparison
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--review-dir', type=Path, default=ROOT / 'pipeline' / 'outputs_review')
     parser.add_argument('--archive-dir', type=Path, default=ROOT / 'pipeline' / 'outputs')
     parser.add_argument('--out', type=Path, default=ROOT / 'reports' / 'review_response' / 'results')
     parser.add_argument('--bootstrap', type=int, default=2000)
+    parser.add_argument('--exclude-models', nargs='+', default=[], metavar='MODEL_ID')
+    parser.add_argument('--unwrap-root', action='store_true')
+    parser.add_argument('--summary-name', type=Path, help='summary Markdown basename')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
-    frame = score_all(collect(args.review_dir, args.archive_dir))
-    frame.drop(columns=['raw_response']).to_csv(args.out / 'format_control_rows.csv', index=False)
-    summary, effects, rep = by_condition(frame), contrasts(frame, args.bootstrap), replication(frame)
-    summary.to_csv(args.out / 'format_control_by_condition.csv', index=False)
-    effects.to_csv(args.out / 'format_control_contrasts.csv', index=False)
-    rep.to_csv(args.out / 'format_control_replication.csv', index=False)
+    suffix = '_restricted' if args.exclude_models else ''
+    if args.unwrap_root:
+        suffix += '_unwrapped'
+    summary_name = args.summary_name or Path(f'format_control_summary{suffix}.md')
+    if summary_name.name != str(summary_name) or summary_name.suffix != '.md':
+        parser.error('--summary-name must be a Markdown basename')
+    if args.unwrap_root and not summary_name.stem.endswith('_unwrapped'):
+        parser.error('an unwrapped summary name must end in _unwrapped.md')
+    frame, summary, effects, rep = analyze(
+        collect(args.review_dir, args.archive_dir), args.exclude_models,
+        unwrap_root=args.unwrap_root, n_boot=args.bootstrap)
+    frame.drop(columns=['raw_response']).to_csv(args.out / f'format_control_rows{suffix}.csv', index=False)
+    summary.to_csv(args.out / f'format_control_by_condition{suffix}.csv', index=False)
+    effects.to_csv(args.out / f'format_control_contrasts{suffix}.csv', index=False)
+    rep.to_csv(args.out / f'format_control_replication{suffix}.csv', index=False)
     pooled = summary[summary.model == 'ALL'].drop(columns=['model'])
-    (args.out / 'format_control_summary.md').write_text('\n\n'.join([
+    (args.out / summary_name).write_text('\n\n'.join([
         '# Format-control results (generated; do not edit by hand)',
+        f'Models pooled: {", ".join(sorted(frame.model.unique()))}. '
+        f'Excluded from contrasts: {", ".join(args.exclude_models) or "none"}. '
+        f'Root unwrapping: {"enabled" if args.unwrap_root else "disabled"}. '
+        'Paired estimates and input-cluster bootstrap intervals both weight eligible model-input pairs equally.',
         '## Pooled over models, by condition', markdown(pooled),
         '## Paired contrasts pooled over models (condition minus baseline, 95% input-bootstrap CI)',
         markdown(effects[effects.model == 'ALL'].drop(columns=['model'])),

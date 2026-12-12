@@ -1,51 +1,47 @@
-# 07: Response to the reviewer (draft)
+# Response to the reviewer
 
-Fill `[[...]]` from `reports/review_response/results/` after document 03, and section or table numbers after compiling the revised paper. Keep the tone factual and brief.
+Thank you for the review. We revised both the scientific framing and the presentation, and added checks that explain several of the largest effects.
 
----
+## 1. Which failures are specific to JSON?
 
-We thank the reviewer for the careful reading and the constructive suggestions. We are glad the framework and error taxonomy were found interesting and potentially applicable beyond our setting. Below we respond point by point; changes in the manuscript are summarized after each response.
+We distinguish syntax-only constraints from schema constraints. On ARQA and SchemaToJSON, syntax constraints improve parsing while producing little change in omission, unsupported paths, or wrong values among answers that parse under both conditions. On DeepJSONEval, schema constraints also reduce structural omissions and unsupported paths, while wrong values rise slightly. This is why we report both conformance and content measures.
 
-**1. "Not convinced that the problem has something to do with JSON specifically. Hallucinated content, omissions ... are general problems."**
+DeepJSONEval YAML responses often add an outer key, usually the schema title. Scoring the inner mapping removes almost all of the apparent increases in omissions and unsupported paths. In the original DeepJSONEval two-part responses, values found literally in prose can still be wrong, misplaced, or missing in the same response's JSON.
 
-We agree that omissions and unsupported content are general generation failures, and we have reframed the paper accordingly. We now study structured-output failures in JSON because it is the most widely adopted output format for machine consumption, as the reviewer suggested. We separate failures bound to the format (syntax, escaping, envelope, schema structure) from content failures that a structured target makes measurable field by field.
+These changes appear in Sections 1, 5.4, 5.5, and 6.4 and Tables 7, 8, and 17.
 
-To test which failures depend on JSON rather than assuming it, we added a format-control experiment (new Section [[5.4]], Table [[X]]). We regenerated all 1,298 inputs under free JSON, grammar-constrained JSON, and YAML. Qwen, Llama, and Mistral reproduce the archived free-JSON run. Gemma 3 4B's vLLM run does not: its answers degenerate and most hit the token cap, so we exclude it from this comparison and report that failure separately (Table [[R]]). [[Per-dataset result from document 03, Check 2. On ARQA, constrained JSON and YAML remove parse failures while omission and unsupported content barely change. On DeepJSONEval, constrained decoding lowers omission and unsupported content, and YAML raises them. On SchemaToJSON, constrained JSON raises parse success without a clear content change, while YAML lowers exact match. Do not write that content failures are unchanged on every dataset.]]
+## 2. Relation to commercial structured-output modes
 
-We also added a within-response analysis (Table [[Y]]). In the archived two-part responses, where a model first answers in prose and then in JSON, 16.6% of the gold values that a model stated correctly in prose were wrong, misplaced, or missing in its own JSON, and about half of these were placed at the wrong path. Producing the structure therefore introduces content errors of its own. The revised paper reports both findings: content failures that persist across formats, and content loss introduced by the format.
+Section 6.5 discusses how supported schemas constrain completed outputs in some commercial APIs. Our open-weight experiments show why content checks remain necessary after structural conformance improves. Open-weight models also support local processing of private data, direct control of decoding, and replication with the same checkpoints. We did not test proprietary models.
 
-*Changes:* new framing paragraph (Section 1); new Sections [[5.4]] and [[6.x]]; Tables [[X]], [[Y]]; revised title [[if changed]]; limitations updated.
+## 3. Explain major effects
 
-**2. "... which, furthermore, are practically solved in the commercial models."**
+Section 6.1 and Table 4 show that a single closing brace repairs the Qwen syntax failures and most of the Llama failures we observe under few-shot prompting. For Gemma, a majority of the few-shot outputs contain an assigned demonstration's answer prefix, and all such outputs fail the current schema. Delimiter repair establishes parseability. It does not establish value fidelity.
 
-We added a discussion paragraph (Section [[6.4]]). Commercial structured-output modes constrain decoding to a supplied schema. This guarantees the format-bound families (syntax, envelope, schema) but not, by construction, complete or correct content. Our constrained-JSON condition reproduces this mechanism with open-weight models, and [[omissions and unsupported content persisted under it]]. We also note that open-weight 4B–8B models remain relevant where cost, latency, privacy, or on-premise deployment rule out commercial APIs. We do not evaluate proprietary models and state this as a limitation.
+## 4. Abstract
 
-*Changes:* new discussion paragraph in Section [[6.4]]; limitations revised.
+The abstract now introduces the three prompting strategies before their results and distinguishes syntax-only constraints from schema constraints.
 
-**3. Writing structure and clarity: connect ideas to methods and results.**
+## 5. Introduction and contributions
 
-We revised the abstract, introduction, related work, and results so that each claim points to the section or table supporting it, and each results paragraph opens from a table and interprets it.
+The opening asks which failures persist when the output format is constrained or changed. Each contribution points to the method or result that supports it.
 
-**4. Abstract: loosely connected sentences; the first and second sentences do not connect.**
+## 6. Related work
 
-The abstract is rewritten as a chain: the problem, why single scores cannot resolve it, our protocol, the archived findings, the format-control test, and the implication. Each sentence now follows from the previous one.
+Section 2 groups prior work by syntactic validity, schema conformance, and content fidelity. It includes JSONSchemaBench and StructEval and explains how our matched-input comparisons complement them.
 
-**5. Introduction: paragraph 1 duplicated in paragraph 2; contributions repeat the paragraphs above.**
+## 7. Datasets
 
-We merged the first two paragraphs into one framing paragraph. The paragraph before the contributions now only states the setup, and each contribution bullet states what is new and where the evidence is, without repeating the text above it.
+Table 1 reports source splits or raw sizes, evaluated counts, output specifications, and target lengths. Section 4 describes the tasks and how their evaluation subsets were selected.
 
-**6. Related work: unclear which parts concern JSON syntax versus semantics.**
+## 8. Results tables
 
-We restructured the section as the reviewer suggested: first the work on syntactic validity, then work beyond syntax in three topics (schema conformance and design, content fidelity, evaluation metrics), and finally our position relative to both.
+The tables carry point estimates, denominators, and intervals. The results prose explains the diagnostic patterns. The paired prompting contrasts and mechanism diagnostics are in the main text, alongside the new format-control and prose–JSON results.
 
-**7. Datasets: describe in tables rather than prose with numbers.**
+## 9. Length
 
-Dataset statistics are now in an expanded Table [[1]] (source size, evaluated inputs, output specification, nesting depth, target length). The dataset subsections describe each task qualitatively.
+The review PDF keeps the main text and main results tables within the eight-page allowance.
 
-**8. Results: numbers in tables; prose explains.**
+## Additional changes
 
-All result numbers moved into tables. Among the changes, the paired prompting contrasts moved from the appendix into Section [[6.1]], and the correlation estimates and dataset-specific diagnostics have their own tables. The prose now interprets the tables without repeating their cells. As suggested, we also wrote a writing-rules skill for the LLM-assisted editing, which enforces this rule; it is included in the replication package.
-
-**9. Length: 2/3 page short.**
-
-The format-control experiment and the new tables bring the paper to the full eight pages.
+We restored benchmark citations and added references for the models and vLLM. Section 5.2 and Limitations disclose that resetting the seed for each input produces few distinct demonstration sets. Table 12 documents Gemma's failed vLLM replication. Gemma remains in the original-run analyses and is excluded from the format-control comparison. The separate GPU diagnostic is pending. Section 5.3 and Table 9 identify independent language-model agents and agent adjudication as the source of the development labels.

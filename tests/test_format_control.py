@@ -3,9 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from analysis.format_control import (by_condition, contrasts, parse_response, replication, score,
+from analysis.format_control import (analyze, by_condition, contrasts, parse_response, replication, score,
                                      score_all)
 from analysis.prose_vs_json import in_prose, value_rows
+from analysis.few_shot_mechanisms import demonstration_indices
 
 GOLD = json.dumps({'name': 'Ada Lovelace', 'year': 1815, 'tags': ['math', 'poetry']})
 SCHEMA = {'type': 'object', 'required': ['name', 'year'],
@@ -29,6 +30,19 @@ class ParseTests(unittest.TestCase):
 
 
 class ScoreTests(unittest.TestCase):
+    def test_root_wrap_sensitivity(self):
+        text = 'example:\n  name: Ada Lovelace\n  year: 1815\n  tags: [math, poetry]'
+        schema = {**SCHEMA, 'title': 'example'}
+        original = score('DeepJSONEval', 'yaml', text, GOLD, schema)
+        unwrapped = score('DeepJSONEval', 'yaml', text, GOLD, schema, unwrap_root=True)
+        self.assertEqual((original['root_wrapped'], original['root_wrap_matches_title']), (1, 1))
+        self.assertEqual(original['omission_rate'], 1)
+        self.assertEqual((unwrapped['root_wrapped'], unwrapped['exact_match']), (1, 1))
+
+    def test_fixed_seed_demonstrations_exclude_current_input(self):
+        self.assertEqual(demonstration_indices(263, 100), (57, 12, 141))
+        self.assertEqual(demonstration_indices(263, 57), (58, 12, 141))
+
     def test_equivalent_json_and_yaml_score_identically(self):
         as_json = score('DeepJSONEval', 'json_free', GOLD, GOLD, SCHEMA)
         as_yaml = score('DeepJSONEval', 'yaml', 'name: "Ada Lovelace"\nyear: 1815\ntags:\n  - "math"\n  - "poetry"\n', GOLD, SCHEMA)
@@ -71,6 +85,18 @@ class ScoreTests(unittest.TestCase):
 
 
 class PipelineTests(unittest.TestCase):
+    def test_exclusion_applies_to_contrasts_and_preserves_replication(self):
+        records = [
+            dict(dataset='ARQA', model=model, method=method, row_id='a',
+                 raw_response=GOLD, gold_json_raw=GOLD)
+            for model in ('keep', 'exclude')
+            for method in ('archive_zero_shot', 'json_free', 'json_constrained')
+        ]
+        rows, _, effects, rep = analyze(records, ['exclude'], n_boot=5)
+        self.assertEqual(set(rows.model), {'keep'})
+        self.assertEqual(set(effects.model), {'keep', 'ALL'})
+        self.assertEqual(set(rep.model), {'keep', 'exclude'})
+
     def test_end_to_end_tables(self):
         with tempfile.TemporaryDirectory() as tmp:
             review, archive = Path(tmp) / 'review', Path(tmp) / 'archive'

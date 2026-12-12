@@ -12,6 +12,7 @@ Apply every rule to any text written for the paper. After drafting, run the chec
 - Every result number (counts, rates, percentages, differences, intervals, correlations) appears in a table or figure.
 - Results prose cites the table (`Table~\ref{...}`) and states direction and rough size in words: "roughly doubles", "barely changes", "rises steeply", "small but positive".
 - Prose does not repeat table cells. If a sentence contains a result number, move the number into a table and rewrite the sentence.
+- After citing a table, explain each large effect using the measured evidence for a likely mechanism. For example, say that the affected responses parse after one closing brace is appended. If the cause was untested, say so.
 - Allowed in prose: the size of the setup (for example "1,298 inputs", "four models", "36 conditions", "4,096-token cap"), section and table numbers, and at most two headline numbers in the abstract.
 - Never invent or estimate a number. Use a `[[placeholder]]` when the number is not yet in `reports/review_response/results/` or `reports/eacl_revision/`.
 
@@ -47,6 +48,11 @@ Apply every rule to any text written for the paper. After drafting, run the chec
 - Prefer short declarative sentences. One idea per sentence.
 - Use the same name for the same thing throughout (for example always "constrained JSON", never alternating with "guided JSON").
 
+## Rule 7: use terminology the reader can understand
+
+- Use “original runs” after introducing the original Hugging Face generations. Use “archive” only where defined. Avoid project history terms such as “legacy.”
+- At first use, define “eligible” as having the evidence required for a check, “unassessable” as lacking that evidence, “opportunity-normalized” as dividing by the number of items that could have failed, and “envelope” as text outside the JSON answer.
+
 ## Checklist (run before returning text)
 
 - [ ] Search the draft for digits. Each result number is in a table, or the sentence is rewritten.
@@ -57,3 +63,5 @@ Apply every rule to any text written for the paper. After drafting, run the chec
 - [ ] No "semantic accuracy", "causes", or claims about commercial models beyond the evidence.
 - [ ] Format-control numbers come from `format_control_summary_excluding_gemma.md`. Gemma's vLLM run is reported as a failed replication and is absent from those claims.
 - [ ] Every `[[placeholder]]` is either filled from a results file or listed for the author.
+- [ ] Each large effect has a stated mechanism or an explicit “cause untested.”
+- [ ] “Legacy” is absent. “Archive” appears only where defined.
